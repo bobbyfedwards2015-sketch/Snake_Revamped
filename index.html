@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101426">
+<title>Snake World</title>
+
+<style>
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  background:linear-gradient(145deg,#101426,#202b48);
+  color:white;
+  font-family:Arial,sans-serif;
+  text-align:center;
+  min-height:100vh;
+  padding:15px;
+}
+h1 {
+  font-size:34px;
+  margin:10px 0 5px;
+  color:#70f5c0;
+  letter-spacing:1px;
+}
+.subtitle { color:#aebbd6; margin-bottom:18px; }
+.container { max-width:480px; margin:auto; }
+.stats {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+  margin:15px 0;
+}
+.stat {
+  background:#26334e;
+  border:1px solid #3c4d70;
+  border-radius:13px;
+  padding:11px 4px;
+}
+.stat small { display:block;color:#aebbd6;font-size:11px; }
+.stat strong { font-size:21px;color:#70f5c0; }
+canvas {
+  display:block;
+  width:100%;
+  max-width:400px;
+  aspect-ratio:1;
+  margin:12px auto;
+  background:#101b2b;
+  border:3px solid #70f5c0;
+  border-radius:15px;
+  box-shadow:0 0 25px #70f5c044;
+  touch-action:none;
+}
+button,select {
+  background:#293957;
+  color:white;
+  border:1px solid #52698e;
+  padding:12px 15px;
+  border-radius:11px;
+  font-size:15px;
+  cursor:pointer;
+}
+button:active { transform:scale(.96); }
+.primary {
+  background:#70eab8;
+  color:#10251e;
+  border:none;
+  font-weight:bold;
+}
+.controls {
+  display:grid;
+  grid-template-columns:repeat(3,65px);
+  gap:8px;
+  justify-content:center;
+  margin:15px auto;
+}
+.controls button {
+  font-size:23px;
+  padding:12px;
+  background:#344766;
+}
+.controls .empty { visibility:hidden; }
+.actions {
+  display:flex;
+  gap:8px;
+  justify-content:center;
+  flex-wrap:wrap;
+  margin:12px 0;
+}
+.panel {
+  background:#26334e;
+  border:1px solid #3c4d70;
+  border-radius:15px;
+  padding:15px;
+  margin:14px 0;
+}
+.panel h2 { margin:3px 0 12px;color:#70f5c0;font-size:19px; }
+.skins {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+}
+.skin {
+  background:#18253c;
+  padding:10px 4px;
+  border-radius:10px;
+  border:1px solid #455979;
+  font-size:13px;
+}
+.skin .emoji { font-size:25px;display:block;margin-bottom:5px; }
+.skin.selected { border:2px solid #70f5c0; }
+.skin button { padding:7px 4px;margin-top:7px;font-size:12px; }
+#message { color:#ffe58a;min-height:23px;font-weight:bold; }
+#sound { min-width:115px; }
+footer { color:#8190aa;font-size:12px;padding:15px; }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>🐍 SNAKE WORLD</h1>
+<div class="subtitle">Eat. Grow. Collect. Become a legend!</div>
+
+<div class="stats">
+  <div class="stat">
+    <small>SCORE</small>
+    <strong id="score">0</strong>
+  </div>
+  <div class="stat">
+    <small>COINS 🪙</small>
+    <strong id="coins">0</strong>
+  </div>
+  <div class="stat">
+    <small>LEVEL</small>
+    <strong id="level">1</strong>
+  </div>
+</div>
+
+<canvas id="game" width="400" height="400"></canvas>
+<div id="message">Press PLAY to start!</div>
+
+<div class="actions">
+  <button class="primary" id="start">▶ PLAY</button>
+  <button id="pause">⏸ PAUSE</button>
+  <button id="restart">↻ RESTART</button>
+  <button id="sound">🔊 SOUND ON</button>
+</div>
+
+<div class="controls">
+  <button class="empty"> </button>
+  <button data-dir="up">⬆️</button>
+  <button class="empty"> </button>
+  <button data-dir="left">⬅️</button>
+  <button data-dir="down">⬇️</button>
+  <button data-dir="right">➡️</button>
+</div>
+
+<div class="panel">
+  <h2>🏆 YOUR RECORDS</h2>
+  <p>Best score: <strong id="best">0</strong></p>
+  <p>Total coins earned: <strong id="totalCoins">0</strong> 🪙</p>
+</div>
+
+<div class="panel">
+  <h2>🐍 SNAKE SKIN SHOP</h2>
+  <p>Buy new colours with your coins!</p>
+  <div class="skins" id="skins"></div>
+</div>
+
+<div class="panel">
+  <h2>🌎 LEVELS</h2>
+  <p>Every 5 pieces of food takes you to a new level.</p>
+  <p>Current level: <strong id="levelInfo">1 / 5</strong></p>
+</div>
+
+<footer>Snake World • Made for snake legends 🐍</footer>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const SIZE = 20;
+const CELLS = 20;
+
+const skinList = [
+  {name:"Classic",color:"#70f5c0",price:0,emoji:"🐍"},
+  {name:"Blue",color:"#54aaff",price:15,emoji:"💙"},
+  {name:"Purple",color:"#bd83ff",price:30,emoji:"💜"},
+  {name:"Gold",color:"#ffcf4a",price:50,emoji:"🌟"},
+  {name:"Fire",color:"#ff735b",price:75,emoji:"🔥"},
+  {name:"Pink",color:"#ff75bd",price:100,emoji:"💗"}
+];
+
+function load(key, fallback) {
+  try {
+    const value = localStorage.getItem("snake_"+key);
+    return value === null ? fallback : JSON.parse(value);
+  } catch(e) { return fallback; }
+}
+function save(key,value) {
+  try { localStorage.setItem("snake_"+key,JSON.stringify(value)); }
+  catch(e) {}
+}
+
+let coins = load("coins",0);
+let totalCoins = load("totalCoins",0);
+let best = load("best",0);
+let owned = load("owned",[0]);
+let skin = load("skin",0);
+if(!owned.includes(0)) owned.push(0);
+if(!owned.includes(skin)) skin=0;
+if(!skinList[skin]) skin=0;
+
+let snake,food,coin,direction,nextDirection;
+let score=0,foodCount=0,level=1;
+let running=false,paused=false,gameOver=false;
+let timer=null,soundOn=true;
+let audio=null;
+let coinId=0;
+
+function sound(frequency=440,duration=.08) {
+  if(!soundOn) return;
+  try {
+    audio=audio || new (window.AudioContext || window.webkitAudioContext)();
+    if(audio.state==="suspended") audio.resume();
+    const oscillator=audio.createOscillator();
+    const gain=audio.createGain();
+    oscillator.frequency.value=frequency;
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    gain.gain.setValueAtTime(.08,audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);
+    oscillator.start();
+    oscillator.stop(audio.currentTime+duration);
+  } catch(e) {}
+}
+
+function randomPosition() {
+  let p;
+  do {
+    p={x:Math.floor(Math.random()*CELLS),y:Math.floor(Math.random()*CELLS)};
+  } while (
+    snake.some(s=>s.x===p.x && s.y===p.y) ||
+    (coin && coin.x===p.x && coin.y===p.y)
+  );
+  return p;
+}
+
+function reset() {
+  clearInterval(timer);
+  snake=[{x:9,y:10},{x:8,y:10},{x:7,y:10}];
+  direction="right";
+  nextDirection="right";
+  score=0;
+  foodCount=0;
+  level=1;
+  food=randomPosition();
+  coin=null;
+  running=false;
+  paused=false;
+  gameOver=false;
+  updateStats();
+  draw();
+  showMessage("Ready? Press PLAY! 🐍");
+  updateTimer();
+}
+
+function showMessage(text) {
+  document.getElementById("message").textContent=text;
+}
+
+function updateStats() {
+  document.getElementById("score").textContent=score;
+  document.getElementById("coins").textContent=coins;
+  document.getElementById("best").textContent=best;
+  document.getElementById("totalCoins").textContent=totalCoins;
+  document.getElementById("level").textContent=level;
+  document.getElementById("levelInfo").textContent=level+" / 5";
+}
+
+function updateTimer() {
+  clearInterval(timer);
+  if(running && !paused) {
+    timer=setInterval(tick,Math.max(75,175-(level-1)*22));
+  }
+}
+
+function start() {
+  if(gameOver) reset();
+  if(running && !paused) return;
+  running=true;
+  paused=false;
+  showMessage("Good luck! 🍀");
+  updateTimer();
+  draw();
+}
+
+function pause() {
+  if(!running) return;
+  paused=!paused;
+  if(paused) {
+    clearInterval(timer);
+    showMessage("Game paused ⏸");
+  } else {
+    showMessage("Keep going! 🐍");
+    updateTimer();
+  }
+  draw();
+}
+
+function setDirection(d) {
+  const opposite={up:"down",down:"up",left:"right",right:"left"};
+  if(d===opposite[direction]) return;
+  nextDirection=d;
+  if(!running && !gameOver) start();
+}
+
+function tick() {
+  if(!running || paused || gameOver) return;
+
+  direction=nextDirection;
+  const head={...snake[0]};
+
+  if(direction==="up") head.y--;
+  if(direction==="down") head.y++;
+  if(direction==="left") head.x--;
+  if(direction==="right") head.x++;
+
+  const ate=head.x===food.x && head.y===food.y;
+  const hitsWall=head.x<0 || head.x>=CELLS ||
+                 head.y<0 || head.y>=CELLS;
+  const body=ate ? snake : snake.slice(0,-1);
+  const hitsSelf=body.some(s=>s.x===head.x && s.y===head.y);
+
+  if(hitsWall || hitsSelf) {
+    endGame();
+    return;
+  }
+
+  snake.unshift(head);
+
+  if(ate) {
+    score+=10;
+    foodCount++;
+    sound(600,.08);
+    food=randomPosition();
+
+    if(foodCount%5===0 && level<5) {
+      level++;
+      sound(800,.15);
+      showMessage("🎉 LEVEL "+level+" UNLOCKED!");
+      updateTimer();
+    }
+
+    if(foodCount%3===0 && !coin) {
+      coin=randomPosition();
+    }
+  } else {
+    snake.pop();
+  }
+
+  if(coin && head.x===coin.x && head.y===coin.y) {
+    coins+=5;
+    totalCoins+=5;
+    coin=null;
+    sound(950,.15);
+    showMessage("+5 BONUS COINS! 🪙");
+    save("coins",coins);
+    save("totalCoins",totalCoins);
+  }
+
+  updateStats();
+  draw();
+}
+
+function endGame() {
+  clearInterval(timer);
+  running=false;
+  gameOver=true;
+  if(score>best) {
+    best=score;
+    save("best",best);
+    showMessage("🏆 NEW HIGH SCORE! "+score);
+  } else {
+    showMessage("GAME OVER! Press PLAY to try again.");
+  }
+  sound(180,.3);
+  updateStats();
+  draw();
+}
+
+function draw() {
+  ctx.fillStyle="#101b2b";
+  ctx.fillRect(0,0,400,400);
+
+  ctx.strokeStyle="#1b2a3e";
+  ctx.lineWidth=1;
+  for(let i=0;i<=400;i+=20) {
+    ctx.beginPath();
+    ctx.moveTo(i,0);ctx.lineTo(i,400);ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0,i);ctx.lineTo(400,i);ctx.stroke();
+  }
+
+  // Food
+  ctx.fillStyle="#ff647c";
+  ctx.beginPath();
+  ctx.arc(food.x*20+10,food.y*20+10,8,0,Math.PI*2);
+  ctx.fill();
+
+  // Bonus coin
+  if(coin) {
+    ctx.fillStyle="#ffd34d";
+    ctx.beginPath();
+    ctx.arc(coin.x*20+10,coin.y*20+10,8,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle="#8d5a00";
+    ctx.font="bold 12px Arial";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.fillText("£",coin.x*20+10,coin.y*20+10);
+  }
+
+  // Snake
+  const colour=skinList[skin].color;
+  snake.forEach((part,index)=>{
+    ctx.fillStyle=colour;
+    ctx.beginPath();
+    ctx.roundRect(part.x*20+1,part.y*20+1,18,18,5);
+    ctx.fill();
+
+    if(index===0) {
+      ctx.fillStyle="#142033";
+      let eyes;
+      if(direction==="right") eyes=[[14,6],[14,14]];
+      else if(direction==="left") eyes=[[6,6],[6,14]];
+      else if(direction==="up") eyes=[[6,6],[14,6]];
+      else eyes=[[6,14],[14,14]];
+      eyes.forEach(e=>{
+        ctx.beginPath();
+        ctx.arc(part.x*20+e[0],part.y*20+e[1],2,0,Math.PI*2);
+        ctx.fill();
+      });
+    }
+  });
+
+  if(!running && !gameOver) {
+    ctx.fillStyle="#ffffffcc";
+    ctx.font="bold 23px Arial";
+    ctx.textAlign="center";
+    ctx.fillText("SNAKE WORLD",200,190);
+    ctx.font="15px Arial";
+    ctx.fillText("Press PLAY to begin",200,220);
+  }
+
+  if(paused) {
+    ctx.fillStyle="#101426bb";
+    ctx.fillRect(0,0,400,400);
+    ctx.fillStyle="white";
+    ctx.font="bold 30px Arial";
+    ctx.textAlign="center";
+    ctx.fillText("PAUSED",200,205);
+  }
+
+  if(gameOver) {
+    ctx.fillStyle="#101426cc";
+    ctx.fillRect(0,0,400,400);
+    ctx.fillStyle="#ffcf4a";
+    ctx.font="bold 29px Arial";
+    ctx.textAlign="center";
+    ctx.fillText("GAME OVER",200,190);
+    ctx.fillStyle="white";
+    ctx.font="17px Arial";
+    ctx.fillText("Score: "+score,200,222);
+  }
+}
+
+function renderSkins() {
+  const box=document.getElementById("skins");
+  box.innerHTML="";
+
+  skinList.forEach((s,i)=>{
+    const item=document.createElement("div");
+    item.className="skin"+(skin===i?" selected":"");
+
+    const name=document.createElement("span");
+    name.className="emoji";
+    name.textContent=s.emoji;
+
+    const label=document.createElement("div");
+    label.textContent=s.name;
+
+    const colour=document.createElement("div");
+    colour.style.color=s.color;
+    colour.textContent="●";
+
+    const button=document.createElement("button");
+    if(owned.includes(i)) {
+      button.textContent=skin===i?"SELECTED":"USE";
+      button.disabled=skin===i;
+      button.onclick=()=>{
+        skin=i;
+        save("skin",skin);
+        renderSkins();
+        draw();
+      };
+    } else {
+      button.textContent="🪙 "+s.price;
+      button.onclick=()=>{
+        if(coins<s.price) {
+          showMessage("Not enough coins! Keep playing 🪙");
+          return;
+        }
+        coins-=s.price;
+        owned.push(i);
+        skin=i;
+        save("coins",coins);
+        save("owned",owned);
+        save("skin",skin);
+        updateStats();
+        renderSkins();
+        draw();
+        sound(900,.15);
+        showMessage("NEW SKIN UNLOCKED! 🎉");
+      };
+    }
+
+    item.append(name,label,colour,button);
+    box.appendChild(item);
+  });
+}
+
+document.getElementById("start").onclick=start;
+document.getElementById("pause").onclick=pause;
+document.getElementById("restart").onclick=()=>{
+  reset();
+  start();
+};
+document.getElementById("sound").onclick=()=>{
+  soundOn=!soundOn;
+  document.getElementById("sound").textContent=
+    soundOn?"🔊 SOUND ON":"🔇 SOUND OFF";
+};
+
+document.querySelectorAll("[data-dir]").forEach(button=>{
+  button.addEventListener("click",()=>setDirection(button.dataset.dir));
+});
+
+document.addEventListener("keydown",e=>{
+  const keys={
+    ArrowUp:"up",w:"up",
+    ArrowDown:"down",s:"down",
+    ArrowLeft:"left",a:"left",
+    ArrowRight:"right",d:"right"
+  };
+  if(keys[e.key]) {
+    e.preventDefault();
+    setDirection(keys[e.key]);
+  }
+  if(e.key===" "){e.preventDefault();pause();}
+});
+
+let touchStart=null;
+canvas.addEventListener("pointerdown",e=>{
+  touchStart={x:e.clientX,y:e.clientY};
+});
+canvas.addEventListener("pointerup",e=>{
+  if(!touchStart)return;
+  const dx=e.clientX-touchStart.x;
+  const dy=e.clientY-touchStart.y;
+  if(Math.max(Math.abs(dx),Math.abs(dy))>20) {
+    if(Math.abs(dx)>Math.abs(dy))
+      setDirection(dx>0?"right":"left");
+    else
+      setDirection(dy>0?"down":"up");
+  }
+  touchStart=null;
+});
+
+reset();
+renderSkins();
+updateStats();
+</script>
+</body>
+</html>
